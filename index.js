@@ -21,32 +21,86 @@ function generatePassword(
   allowedChars += includeSymbols ? symbolChars : "";
 
   if (passwordLength <= 0) {
-    return `(Password length must be at least 1)`;
+    return {
+      ok: false,
+      message: "Password length must be at least 1",
+      password: "",
+    };
   }
 
   if (allowedChars.length === 0) {
-    return `(At least 1 set of character needs to be selected)`;
+    return {
+      ok: false,
+      message: "Select at least one character set",
+      password: "",
+    };
   }
 
   for (let i = 0; i < passwordLength; i++) {
     const randomIndex = Math.floor(Math.random() * allowedChars.length);
     password += allowedChars[randomIndex];
   }
-  return password;
+  return { ok: true, message: "", password };
 }
 
-const passwordLength = 12;
-const includeLowercase = true;
-const includeUppercase = true;
-const includeNumbers = true;
-const includeSymbols = true;
+function estimateStrength(pw) {
+  if (!pw) return "-";
+  let score = 0;
+  if (/[a-z]/.test(pw)) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (pw.length >= 12) score++;
 
-const password = generatePassword(
-  passwordLength,
-  includeLowercase,
-  includeUppercase,
-  includeNumbers,
-  includeSymbols
-);
+  if (score <= 2) return "Weak";
+  if (score === 3) return "Moderate";
+  return "Strong";
+}
 
-console.log(`Generated Password: ${password}`);
+// Attach UI behavior only in browsers
+if (typeof document !== "undefined" && document.getElementById) {
+  const lengthEl = document.getElementById("length");
+  const lowerEl = document.getElementById("lowercase");
+  const upperEl = document.getElementById("uppercase");
+  const numEl = document.getElementById("numbers");
+  const symEl = document.getElementById("symbols");
+  const genBtn = document.getElementById("generate");
+  const copyBtn = document.getElementById("copy");
+  const resultEl = document.getElementById("result");
+  const strengthEl = document.getElementById("strength");
+  const messageEl = document.getElementById("message");
+
+  genBtn.addEventListener("click", () => {
+    messageEl.textContent = "";
+    const length = parseInt(lengthEl.value, 10) || 0;
+    const res = generatePassword(
+      length,
+      lowerEl.checked,
+      upperEl.checked,
+      numEl.checked,
+      symEl.checked
+    );
+    if (!res.ok) {
+      resultEl.value = "";
+      messageEl.textContent = res.message;
+      copyBtn.disabled = true;
+      strengthEl.textContent = "Strength: -";
+      return;
+    }
+    resultEl.value = res.password;
+    strengthEl.textContent = "Strength: " + estimateStrength(res.password);
+    copyBtn.disabled = false;
+  });
+
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(resultEl.value);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => (copyBtn.textContent = "Copy"), 1200);
+    } catch (err) {
+      copyBtn.textContent = "Copy";
+    }
+  });
+}
+
+// Script is designed to run in the browser and is bound to the page controls above.
